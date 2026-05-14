@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Serper.dev API Checker Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" href="https://serper.dev/favicon.ico">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Toast Animation */
+        .toast-enter { animation: slideIn 0.3s ease-out forwards; }
+        .toast-leave { animation: fadeOut 0.3s ease-out forwards; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+        /* Loader */
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid #3b82f6; border-radius: 50%; width: 18px; height: 18px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle;}
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen">
+
+    <div class="max-w-[1400px] mx-auto px-4 py-6">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-2">
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold text-slate-900"><i class="fa-solid fa-bolt text-blue-500 mr-2"></i>Serper API Checker</h1>
+                <p class="text-slate-500 mt-1 text-sm sm:text-base">Kiểm tra trạng thái, Credit và Rate Limit hàng loạt.</p>
+            </div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Input & Controls -->
+            <div class="xl:col-span-3 bg-white p-5 rounded-2xl shadow-sm border border-slate-100 h-fit">
+                <label class="block text-sm font-semibold mb-2 text-slate-700">Dán danh sách API vào đây:</label>
+                <textarea id="apiInput" rows="10" class="w-full p-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-xs sm:text-sm font-mono placeholder-slate-400 mb-4 whitespace-pre" placeholder="Ví dụ:&#10;API_KEY|email|date&#10;API_KEY&#10;..."></textarea>
+                
+                <div class="flex items-center justify-between mb-5 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <label class="text-sm font-medium text-slate-600">Số luồng (Threads):</label>
+                    <input type="number" id="threadCount" value="10" min="1" max="100" class="w-16 p-1.5 border border-slate-200 rounded-lg text-center focus:ring-2 focus:ring-blue-500 outline-none text-sm font-bold text-slate-700">
+                </div>
+
+                <button id="startBtn" onclick="startCheck()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition-all flex justify-center items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-play"></i> Bắt đầu check
+                </button>
+            </div>
+
+            <!-- Right Column: Stats & Tables -->
+            <div class="xl:col-span-9 space-y-6 w-full max-w-full">
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                    <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-center items-center">
+                        <span class="text-slate-500 text-xs sm:text-sm font-medium mb-1">Tổng API</span>
+                        <span id="statTotal" class="text-xl sm:text-2xl font-bold text-slate-800">0</span>
+                    </div>
+                    <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-emerald-100 flex flex-col justify-center items-center relative overflow-hidden">
+                        <div class="absolute inset-0 bg-emerald-50 opacity-40"></div>
+                        <span class="text-emerald-600 text-xs sm:text-sm font-medium mb-1 z-10">Sống</span>
+                        <span id="statAlive" class="text-xl sm:text-2xl font-bold text-emerald-600 z-10">0</span>
+                    </div>
+                    <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-rose-100 flex flex-col justify-center items-center relative overflow-hidden">
+                        <div class="absolute inset-0 bg-rose-50 opacity-40"></div>
+                        <span class="text-rose-600 text-xs sm:text-sm font-medium mb-1 z-10">Chết / Lỗi</span>
+                        <span id="statDead" class="text-xl sm:text-2xl font-bold text-rose-600 z-10">0</span>
+                    </div>
+                    <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-amber-100 flex flex-col justify-center items-center relative overflow-hidden">
+                        <div class="absolute inset-0 bg-amber-50 opacity-40"></div>
+                        <span class="text-amber-600 text-xs sm:text-sm font-medium mb-1 z-10">Tổng Credit Sống</span>
+                        <span id="statCredit" class="text-xl sm:text-2xl font-bold text-amber-600 z-10">0</span>
+                    </div>
+                    <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-center items-center sm:col-span-1 col-span-2 lg:col-span-1">
+                        <span class="text-slate-500 text-xs sm:text-sm font-medium mb-1">Thời gian</span>
+                        <span id="statTime" class="text-xl sm:text-2xl font-bold text-blue-600 font-mono">00:00</span>
+                    </div>
+                </div>
+
+                <!-- Table Area -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden w-full">
+                    
+                    <!-- Toolbar (Tabs + Copy) -->
+                    <div class="border-b border-slate-100 flex flex-wrap justify-between items-center bg-slate-50 p-2 gap-2">
+                        <div class="flex space-x-1">
+                            <button onclick="switchTab('alive')" id="tab-alive" class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg bg-white text-emerald-600 shadow-sm transition-all border border-slate-200 flex items-center">
+                                <i class="fa-solid fa-check-circle mr-1.5"></i> API Sống
+                            </button>
+                            <button onclick="switchTab('dead')" id="tab-dead" class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-500 hover:bg-slate-200 transition-all flex items-center">
+                                <i class="fa-solid fa-times-circle mr-1.5"></i> API Chết
+                            </button>
+                        </div>
+
+                        <!-- Copy Dropdown -->
+                        <div class="relative">
+                            <button onclick="toggleCopyMenu()" class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg bg-slate-800 text-white hover:bg-slate-700 transition-all flex items-center gap-2">
+                                <i class="fa-regular fa-copy"></i> Copy <i class="fa-solid fa-chevron-down text-[10px] ml-1"></i>
+                            </button>
+                            <!-- Dropdown Menu -->
+                            <div id="copyMenu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-slate-100 z-50 overflow-hidden">
+                                <button onclick="copyData('all')" class="w-full text-left px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 border-b border-slate-50 transition-colors">Copy Tất Cả Cột</button>
+                                <button onclick="copyData('api')" class="w-full text-left px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 border-b border-slate-50 transition-colors">Chỉ Copy API</button>
+                                <button onclick="openCustomCopyModal()" class="w-full text-left px-4 py-3 text-sm text-blue-600 hover:bg-blue-50 font-medium transition-colors">Copy Tuỳ Chọn...</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Table Container (Anti Horizontal Scroll with specific column widths) -->
+                    <div class="w-full max-h-[500px] overflow-x-auto overflow-y-auto">
+                        <table class="w-full text-xs sm:text-sm text-left table-fixed min-w-[700px] sm:min-w-full">
+                            <thead class="text-xs text-slate-500 bg-slate-50 uppercase sticky top-0 shadow-sm z-10">
+                                <tr>
+                                    <th class="px-2 py-3 w-10 sm:w-12 text-center">STT</th>
+                                    <th class="px-2 py-3 w-32 sm:w-40 text-center">API Key</th> <!-- Đã thu hẹp -->
+                                    <th class="px-2 py-3 w-32 sm:w-48">Email</th> <!-- Cột mới -->
+                                    <th class="px-2 py-3 w-20 sm:w-24 text-center whitespace-nowrap">Status</th> <!-- Đã sửa tên -->
+                                    <th class="px-2 py-3 w-16 sm:w-20 text-right">Credit</th>
+                                    <th class="px-2 py-3 w-24 sm:w-28 text-center whitespace-nowrap">Rate Limit</th> <!-- Đã mở rộng -->
+                                    <th class="px-2 py-3 w-20 sm:w-28 text-center hidden md:table-cell">Ngày check</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody" class="divide-y divide-slate-100">
+                                <tr><td colspan="7" class="text-center py-8 text-slate-400">Chưa có dữ liệu</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Copy Modal -->
+    <div id="customCopyModal" class="hidden fixed inset-0 bg-slate-900 bg-opacity-50 z-[100] flex justify-center items-center backdrop-blur-sm transition-opacity px-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-slate-800 mb-4">Chọn cột để Copy</h3>
+            <div class="space-y-2 mb-6" id="checkboxGroup">
+                <label class="flex items-center space-x-3 cursor-pointer p-2 hover:bg-slate-50 rounded-lg">
+                    <input type="checkbox" value="api" checked class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                    <span class="text-sm font-medium text-slate-700">API Key</span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer p-2 hover:bg-slate-50 rounded-lg">
+                    <input type="checkbox" value="email" checked class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                    <span class="text-sm font-medium text-slate-700">Email</span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer p-2 hover:bg-slate-50 rounded-lg">
+                    <input type="checkbox" value="status" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                    <span class="text-sm font-medium text-slate-700">Status</span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer p-2 hover:bg-slate-50 rounded-lg">
+                    <input type="checkbox" value="credit" checked class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                    <span class="text-sm font-medium text-slate-700">Credit</span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer p-2 hover:bg-slate-50 rounded-lg">
+                    <input type="checkbox" value="rateLimit" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                    <span class="text-sm font-medium text-slate-700">Rate Limit</span>
+                </label>
+                <label class="flex items-center space-x-3 cursor-pointer p-2 hover:bg-slate-50 rounded-lg">
+                    <input type="checkbox" value="date" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                    <span class="text-sm font-medium text-slate-700">Ngày check</span>
+                </label>
+            </div>
+            <div class="flex justify-end space-x-3">
+                <button onclick="closeCustomCopyModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Huỷ</button>
+                <button onclick="executeCustomCopy()" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[200] flex flex-col gap-2"></div>
+
+    <script>
+        // --- Trạng thái toàn cục (Global State) ---
+        let listAlive = [];
+        let listDead = [];
+        let totalCreditCount = 0; 
+        let currentTab = 'alive'; 
+        let isChecking = false;
+        
+        let timerInterval;
+        let secondsElapsed = 0;
+
+        // Hàm format số (VD: 2500 -> 2,500)
+        function formatNumber(num) {
+            return Number(num).toLocaleString('en-US');
+        }
+
+        // Hàm format rút gọn API (VD: 1234567.....890abcd)
+        function formatApiKey(api) {
+            if (!api) return '';
+            if (api.length > 14) {
+                return api.substring(0, 7) + '.....' + api.substring(api.length - 7);
+            }
+            return api;
+        }
+
+        // --- Logic chính yếu ---
+        async function startCheck() {
+            if (isChecking) return;
+
+            const inputTxt = document.getElementById('apiInput').value;
+            if (!inputTxt.trim()) {
+                showToast('Vui lòng nhập danh sách API!', 'error');
+                return;
+            }
+
+            // 1. Tách mảng, bóc tách Email và lọc trùng API (Sử dụng Map)
+            const rawLines = inputTxt.split('\n').filter(line => line.trim() !== '');
+            const apiMap = new Map();
+            
+            rawLines.forEach(line => {
+                const parts = line.split('|');
+                const key = parts[0].trim(); 
+                const email = parts.length > 1 ? parts[1].trim() : '-'; // Nếu có cột email thì lấy, không thì gán '-'
+                
+                if (key && !apiMap.has(key)) {
+                    apiMap.set(key, email);
+                }
+            });
+            
+            // Chuyển Map thành Array dạng: [ [apiKey1, email1], [apiKey2, email2] ]
+            const apiList = Array.from(apiMap.entries());
+
+            if (apiList.length === 0) {
+                showToast('Không tìm thấy API hợp lệ!', 'error');
+                return;
+            }
+
+            // 2. Reset dữ liệu
+            listAlive = [];
+            listDead = [];
+            totalCreditCount = 0;
+            
+            document.getElementById('statTotal').innerText = apiList.length;
+            document.getElementById('statAlive').innerText = '0';
+            document.getElementById('statDead').innerText = '0';
+            document.getElementById('statCredit').innerText = '0';
+            updateTable();
+            
+            // UI Update
+            isChecking = true;
+            const startBtn = document.getElementById('startBtn');
+            startBtn.innerHTML = '<div class="loader mr-2"></div> Đang check...';
+            startBtn.classList.add('opacity-70', 'cursor-not-allowed');
+            
+            startTimer();
+
+            // 3. Đa luồng (Concurrency limit)
+            const threadCount = parseInt(document.getElementById('threadCount').value) || 10;
+            let currentIndex = 0;
+
+            async function worker() {
+                while (currentIndex < apiList.length) {
+                    const index = currentIndex++;
+                    const [apiKey, email] = apiList[index];
+                    await checkSingleAPI(apiKey, email);
+                }
+            }
+
+            const workers = [];
+            for (let i = 0; i < threadCount; i++) {
+                workers.push(worker());
+            }
+
+            await Promise.all(workers);
+
+            // 4. Hoàn thành
+            isChecking = false;
+            stopTimer();
+            startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Bắt đầu check';
+            startBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+            showToast('Đã kiểm tra xong!', 'success');
+        }
+
+        async function checkSingleAPI(apiKey, email) {
+            const today = new Date();
+            const dateStr = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}`;
+            
+            const result = {
+                api: apiKey,
+                email: email,
+                date: dateStr,
+                creditRaw: '-',
+                creditFormat: '-',
+                rateLimit: '-',
+                status: 'Lỗi'
+            };
+
+            try {
+                // Call API
+                const response = await fetch(`https://google.serper.dev/account?apiKey=${apiKey}`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    if (data.hasOwnProperty('balance') && data.hasOwnProperty('rateLimit')) {
+                        result.creditRaw = data.balance;
+                        result.creditFormat = formatNumber(data.balance);
+                        result.rateLimit = data.rateLimit;
+
+                        if (data.balance >= 0) {
+                            result.status = 'Sống';
+                            listAlive.push(result);
+                            totalCreditCount += data.balance; 
+                        } else {
+                            result.status = 'Hết Credit';
+                            listDead.push(result);
+                        }
+                    } else {
+                        result.status = 'Sai định dạng';
+                        listDead.push(result);
+                    }
+                } else {
+                    result.status = `Lỗi ${response.status}`;
+                    listDead.push(result);
+                }
+            } catch (error) {
+                result.status = 'Lỗi kết nối';
+                listDead.push(result);
+            }
+
+            // Cập nhật giao diện theo thời gian thực
+            document.getElementById('statAlive').innerText = listAlive.length;
+            document.getElementById('statDead').innerText = listDead.length;
+            document.getElementById('statCredit').innerText = formatNumber(totalCreditCount);
+            updateTable();
+        }
+
+        // --- UI & View Logic ---
+        function switchTab(tab) {
+            currentTab = tab;
+            const tabAlive = document.getElementById('tab-alive');
+            const tabDead = document.getElementById('tab-dead');
+
+            if (tab === 'alive') {
+                tabAlive.className = "px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg bg-white text-emerald-600 shadow-sm transition-all border border-slate-200 flex items-center";
+                tabDead.className = "px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-500 hover:bg-slate-200 transition-all flex items-center";
+            } else {
+                tabDead.className = "px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg bg-white text-rose-600 shadow-sm transition-all border border-slate-200 flex items-center";
+                tabAlive.className = "px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-500 hover:bg-slate-200 transition-all flex items-center";
+            }
+            updateTable();
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('tableBody');
+            const data = currentTab === 'alive' ? listAlive : listDead;
+            
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400 text-sm">Không có dữ liệu ở tab này</td></tr>`;
+                return;
+            }
+
+            let html = '';
+            data.forEach((item, index) => {
+                const isAlive = item.status === 'Sống';
+                const statusHtml = isAlive 
+                    ? '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold whitespace-nowrap">Sống</span>' 
+                    : `<span class="bg-rose-100 text-rose-700 px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-semibold whitespace-nowrap truncate block w-full" title="${item.status}">${item.status}</span>`;
+
+                const creditColor = (item.creditRaw >= 0 || item.creditRaw === '-') ? 'text-blue-600' : 'text-rose-600';
+                
+                html += `
+                    <tr class="hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
+                        <td class="px-2 py-2.5 sm:py-3 text-center font-medium text-slate-500">${index + 1}</td>
+                        <td class="px-2 py-2.5 sm:py-3 text-center font-mono text-slate-700 whitespace-nowrap cursor-help" title="${item.api}">
+                            ${formatApiKey(item.api)}
+                        </td>
+                        <td class="px-2 py-2.5 sm:py-3 text-slate-600">
+                            <div class="truncate max-w-[120px] sm:max-w-[180px]" title="${item.email}">${item.email}</div>
+                        </td>
+                        <td class="px-2 py-2.5 sm:py-3 text-center">${statusHtml}</td>
+                        <td class="px-2 py-2.5 sm:py-3 text-right font-bold ${creditColor}">${item.creditFormat}</td>
+                        <td class="px-2 py-2.5 sm:py-3 text-center text-slate-600 font-medium">${item.rateLimit}</td>
+                        <td class="px-2 py-2.5 sm:py-3 text-center text-slate-500 text-xs hidden md:table-cell">${item.date}</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // --- Bộ đếm thời gian ---
+        function startTimer() {
+            secondsElapsed = 0;
+            document.getElementById('statTime').innerText = "00:00";
+            timerInterval = setInterval(() => {
+                secondsElapsed++;
+                const m = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+                const s = String(secondsElapsed % 60).padStart(2, '0');
+                document.getElementById('statTime').innerText = `${m}:${s}`;
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+        }
+
+        // --- Logic Copy Dữ liệu ---
+        function toggleCopyMenu() {
+            const menu = document.getElementById('copyMenu');
+            menu.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', function(event) {
+            const menu = document.getElementById('copyMenu');
+            const btn = menu.previousElementSibling;
+            if (!menu.contains(event.target) && !btn.contains(event.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        function doCopy(text) {
+            if (!text) {
+                showToast('Không có dữ liệu để copy!', 'error');
+                return;
+            }
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Copy thành công!', 'success');
+                document.getElementById('copyMenu').classList.add('hidden');
+            }).catch(err => {
+                showToast('Lỗi khi copy!', 'error');
+            });
+        }
+
+        function copyData(type) {
+            const data = currentTab === 'alive' ? listAlive : listDead;
+            if(data.length === 0) {
+                showToast('Danh sách trống!', 'error');
+                return;
+            }
+
+            let textToCopy = '';
+            if (type === 'api') {
+                textToCopy = data.map(item => item.api).join('\n');
+            } else if (type === 'all') {
+                textToCopy = data.map(item => `${item.api}|${item.email}|${item.status}|${item.creditRaw}|${item.rateLimit}|${item.date}`).join('\n');
+            }
+            doCopy(textToCopy);
+        }
+
+        function openCustomCopyModal() {
+            document.getElementById('copyMenu').classList.add('hidden');
+            document.getElementById('customCopyModal').classList.remove('hidden');
+        }
+
+        function closeCustomCopyModal() {
+            document.getElementById('customCopyModal').classList.add('hidden');
+        }
+
+        function executeCustomCopy() {
+            const data = currentTab === 'alive' ? listAlive : listDead;
+            const checkboxes = document.querySelectorAll('#checkboxGroup input[type="checkbox"]:checked');
+            
+            if (checkboxes.length === 0) {
+                showToast('Vui lòng chọn ít nhất 1 cột!', 'error');
+                return;
+            }
+
+            const selectedKeys = Array.from(checkboxes).map(cb => cb.value);
+            
+            const textToCopy = data.map(item => {
+                return selectedKeys.map(key => {
+                    if(key === 'credit') return item.creditRaw;
+                    return item[key];
+                }).join('|');
+            }).join('\n');
+
+            doCopy(textToCopy);
+            closeCustomCopyModal();
+        }
+
+        // --- Custom Toast Notification ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const icon = type === 'success' ? '<i class="fa-solid fa-circle-check text-emerald-500"></i>' : '<i class="fa-solid fa-circle-exclamation text-rose-500"></i>';
+            
+            toast.className = `toast-enter bg-white px-4 py-3 rounded-lg shadow-lg border border-slate-100 flex items-center space-x-3 text-sm font-medium text-slate-700 min-w-[200px]`;
+            toast.innerHTML = `${icon} <span>${message}</span>`;
+            
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.replace('toast-enter', 'toast-leave');
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
